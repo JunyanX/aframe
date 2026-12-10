@@ -3,7 +3,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 import torch
-from train.augmentations import ChannelSwapper
+from train.augmentations import ChannelMuter, ChannelSwapper
 
 
 @pytest.fixture
@@ -113,3 +113,67 @@ def test_channel_swapper(frac):
     X, indices = tform(X)
     assert not indices
     assert (X == copy).all()
+
+
+def tagged_batch(n_batch, n_channels, size=4):
+    """
+    Fill each channel with 10 * (element + 1) + channel,
+    so we can tell where it came from after a swap
+    """
+    elements = 10 * (torch.arange(n_batch) + 1)
+    X = elements[:, None] + torch.arange(n_channels)[None]
+    return X[:, :, None].repeat(1, 1, size).float()
+
+
+@pytest.mark.parametrize("n_channels", [2, 3])
+def test_channel_muter_keeps_one_channel(n_channels):
+    n_batch = 1024
+    copy = tagged_batch(n_batch, n_channels)
+    torch.manual_seed(101588)
+    X, indices = ChannelMuter(frac=0.25)(copy.clone())
+
+    assert len(indices) == n_batch // 4
+    drawn = torch.bincount(indices, minlength=n_batch)
+    assert (X[drawn == 0] == copy[drawn == 0]).all()
+
+    is_muted = (X == 0).all(dim=-1)
+    is_kept = (X == copy).all(dim=-1)
+    assert (is_muted | is_kept).all()
+    once = drawn == 1
+    assert (is_kept[once].sum(dim=-1) == 1).all()
+    kept_channel = is_kept[once].float().argmax(dim=-1)
+    assert len(set(kept_channel.tolist())) == n_channels
+
+
+def swap_sources(X, num):
+    """
+    Return the element that each channel of the
+    first `num` elements came from
+    """
+    assert (X == X[:, :, :1]).all()
+    source = (X[:num, :, 0] // 10 - 1).long()
+    source_channel = (X[:num, :, 0] % 10).long()
+    assert (source_channel == torch.arange(X.shape[1])).all()
+    return source
+
+
+@pytest.mark.parametrize("frac", [0.014, 0.5])
+def test_channel_swapper_keeps_one_channel(frac):
+    n_batch, n_channels = 128, 3
+    copy = tagged_batch(n_batch, n_channels)
+    torch.manual_seed(101588)
+    X, indices = ChannelSwapper(frac=frac)(copy.clone())
+
+    num = len(indices)
+    requested = int(frac * n_batch)
+    assert num == max(n_channels, requested - requested % n_channels)
+    assert (indices == torch.arange(num)).all()
+    assert (X[num:] == copy[num:]).all()
+
+    source = swap_sources(X, num)
+    own = source == indices[:, None]
+    assert (own.sum(dim=-1) == 1).all()
+    for row in source:
+        assert len(set(row.tolist())) == n_channels
+    for channel in range(n_channels):
+        assert sorted(source[:, channel].tolist()) == list(range(num))

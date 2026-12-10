@@ -7,7 +7,8 @@ from ml4gw.types import BatchTensor
 class ChannelSwapper(torch.nn.Module):
     """
     Data augmentation module that randomly swaps channels
-    of a fraction of batch elements.
+    of a fraction of batch elements. Only one channel is
+    left untouched, all other channels are swapped.
 
     Args:
         frac:
@@ -19,24 +20,33 @@ class ChannelSwapper(torch.nn.Module):
         self.frac = frac
 
     def forward(self, X):
+        num_channels = X.shape[1]
+        # elements are swapped in groups, each group
+        # has number of elements equal to the number
+        # of channels.
+        group = max(2, num_channels)
         num = int(X.shape[0] * self.frac)
         indices = []
         if num > 0:
-            num = num if not num % 2 else num - 1
-            num = max(2, num)
-            channel = torch.randint(X.shape[1], size=(num // 2,)).repeat(2)
-            # swap channels from the first num / 2 elements with the
-            # second num / 2 elements
+            num = max(group, num - num % group)
+            size = num // group
+            # the drawn channel
+            channel = torch.randint(num_channels, size=(size,)).repeat(group)
             indices = torch.arange(num)
-            target_indices = torch.roll(indices, shifts=num // 2, dims=0)
-            X[indices, channel] = X[target_indices, channel]
+            original = X[:num].clone()
+            # the channel before the drawn one is left untouched,
+            # the drawn channel and the ones after it are swapped
+            for shift in range(1, group):
+                target_indices = torch.roll(indices, shifts=shift * size)
+                swapped = (channel + shift - 1) % num_channels
+                X[indices, swapped] = original[target_indices, swapped]
         return X, indices
 
 
 class ChannelMuter(torch.nn.Module):
     """
-    Data augmentation module that randomly mutes 1 channel
-    of a fraction of batch elements.
+    Data augmentation module that randomly mutes all but
+    one channel of a fraction of batch elements.
 
     Args:
         frac:
@@ -48,14 +58,18 @@ class ChannelMuter(torch.nn.Module):
         self.frac = frac
 
     def forward(self, X):
+        num_channels = X.shape[1]
         num = int(X.shape[0] * self.frac)
         indices = []
         if num > 0:
-            channel = torch.randint(X.shape[1], size=(num,))
+            # drawn channel
+            channel = torch.randint(num_channels, size=(num,))
             indices = torch.randint(X.shape[0], size=(num,))
-            X[indices, channel] = torch.zeros(
-                X.shape[-1], device=X.device, dtype=X.dtype
-            )
+            zeros = torch.zeros(X.shape[-1], device=X.device, dtype=X.dtype)
+            # mute the drawn channel and the ones after it, which
+            # leaves the channel before the drawn one untouched
+            for shift in range(max(1, num_channels - 1)):
+                X[indices, (channel + shift) % num_channels] = zeros
 
         return X, indices
 
