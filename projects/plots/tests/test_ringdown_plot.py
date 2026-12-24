@@ -1,5 +1,14 @@
+import h5py
 import numpy as np
 import pytest
+from ledger.events import EventSet, RingdownRecoveredInjectionSet
+from ledger.injections import (
+    RingdownInjectionParameterSet,
+    RingdownParameterSet,
+)
+from plots.cli import main
+from plots.ringdown import log_remnant_mass_target
+from utils.cosmology import DEFAULT_COSMOLOGY
 
 
 @pytest.fixture
@@ -9,9 +18,6 @@ def campaign(tmp_path):
     Sized so the assertions stay meaningful: enough background ranks for
     a FAR grid.
     """
-    from ledger.events import EventSet, RingdownRecoveredInjectionSet
-    from ledger.injections import RingdownInjectionParameterSet
-
     rng = np.random.default_rng(17)
     n_fore, n_rej, n_back = 4000, 4000, 5000
 
@@ -71,8 +77,6 @@ def campaign(tmp_path):
 
 
 def test_cli_writes_both_outputs(campaign, tmp_path):
-    from plots.cli import main
-
     back, fore, rej = campaign
     out = tmp_path / "cli"
     main(
@@ -95,8 +99,28 @@ def test_cli_writes_both_outputs(campaign, tmp_path):
             str(out / "sensitive_volume.html"),
         ]
     )
-    import h5py
-
     with h5py.File(out / "sensitive_volume.hdf5") as f:
         groups = sorted(k for k in f if k not in ("fars", "thresholds"))
     assert groups == ["120.0", "150.0", "40.0", "80.0"]
+
+
+def test_target_is_log_normal_in_source_frame_mass():
+    # One draw at z = 1, where the source-frame mass is half the
+    # detector-frame mass
+    one = np.ones(1)
+    draws = RingdownParameterSet(
+        frequency=150 * one,
+        quality=10 * one,
+        epsilon=0.05 * one,
+        phase=one,
+        inclination=one,
+        distance=DEFAULT_COSMOLOGY.luminosity_distance(one).value,
+        ra=one,
+        dec=one,
+        psi=one,
+    )
+    median, sigma = draws.remnant_mass[0] / 2, 0.1
+    np.testing.assert_allclose(
+        log_remnant_mass_target(draws, (median,), sigma),
+        -np.log(median * sigma * np.sqrt(2 * np.pi)),
+    )
