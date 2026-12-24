@@ -96,6 +96,13 @@ def test_writes_a_ringdown_campaign(
     assert ((loaded.frequency >= 40) & (loaded.frequency <= 1000)).all()
     assert ((loaded.quality >= 2) & (loaded.quality <= 20)).all()
 
+    # A log-uniform frequency makes the mass log-uniform too, over the
+    # same factor of 1000 / 40
+    np.testing.assert_allclose(
+        loaded.log_pdf_mass_source,
+        -np.log(loaded.remnant_mass_source * np.log(1000 / 40)),
+    )
+
     # no count: the number of rejections varies run to run
     RingdownInjectionParameterSet.read(rejected_fname)
 

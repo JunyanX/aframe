@@ -13,6 +13,7 @@ from ledger.families import FAMILIES
 from ledger.injections import (
     InjectionParameterSet,
     RingdownInjectionParameterSet,
+    RingdownParameterSet,
 )
 from ml4gw.gw import compute_ifo_snr, compute_observed_strain, get_ifo_geometry
 
@@ -71,6 +72,34 @@ def sampling_log_pdfs(
     }
 
 
+def ringdown_log_pdfs(
+    prior: PriorDict,
+    params: dict[str, np.ndarray],
+    detector_frame_prior: bool,
+) -> dict[str, np.ndarray]:
+    """
+    The ringdown counterpart of `sampling_log_pdfs`. The mass is the
+    source-frame remnant mass, and its density is at fixed redshift and
+    quality. `log_pdf_spin` is a NaN placeholder: the remnant spin follows
+    from the quality, and its density isn't stored.
+    """
+    draws = RingdownParameterSet(**params)
+    redshift = draws.redshift
+    mass_source = draws.remnant_mass / (1 + redshift)
+    redshift_prior = prior["distance"].get_corresponding_prior("redshift")
+    # Mass goes as 1 / frequency, so |df / dM| = f / M
+    log_jacobian = np.log(draws.frequency / mass_source)
+    log_pdf_frequency = prior["frequency"].ln_prob(draws.frequency)
+    return {
+        "log_pdf_redshift": redshift_prior.ln_prob(redshift),
+        "log_pdf_mass_source": log_pdf_frequency + log_jacobian,
+        "log_pdf_spin": np.full(len(draws), np.nan),
+    }
+
+
+LOG_PDFS = {"cbc": sampling_log_pdfs, "ringdown": ringdown_log_pdfs}
+
+
 def rejection_sample(
     num_signals: int,
     prior: Callable,
@@ -126,7 +155,7 @@ def rejection_sample(
     num_samples = num_signals
     while total_accepted < num_signals:
         params = prior.sample(num_samples)
-        log_pdfs = sampling_log_pdfs(prior, params, detector_frame_prior)
+        log_pdfs = LOG_PDFS[waveform_type](prior, params, detector_frame_prior)
         if not detector_frame_prior:
             params = convert_to_detector_frame(params)
         if num_samples == 1:
