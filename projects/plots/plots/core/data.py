@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ledger.events import EventSet, RecoveredInjectionSet
+from ledger.families import FAMILIES, read_waveform_type
 from ledger.injections import InjectionParameterSet
 
 # Waveforms recovered above this SNR are unphysical, coming from
@@ -55,10 +56,15 @@ class AnalysisData:
             rejected: HDF5 file readable by `InjectionParameterSet.read`
         """
         logging.info("Reading in inference outputs")
+        waveform_type = read_waveform_type(foreground)
+        family = FAMILIES[waveform_type]
+        recovered = family.recovered.read(foreground)
+        if waveform_type == "cbc":
+            recovered = drop_unphysical(recovered)
         data = cls(
             background=EventSet.read(background),
-            foreground=drop_unphysical(RecoveredInjectionSet.read(foreground)),
-            rejected=InjectionParameterSet.read(rejected),
+            foreground=recovered,
+            rejected=family.parameters.read(rejected),
         )
 
         # Background should be sorted by infer already, but just in case

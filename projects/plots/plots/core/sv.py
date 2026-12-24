@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -93,7 +93,7 @@ def _draws(
     Combine data from the foreground and rejected ledgers into a
     single ledger.
     """
-    draws = InjectionParameterSet()
+    draws = type(data.rejected)()
     draws.append(data.foreground)
     draws.append(data.rejected)
 
@@ -116,12 +116,28 @@ def _log_redshift_weights(draws: InjectionParameterSet) -> np.ndarray:
     return log_target - log_source
 
 
+def log_cbc_target(
+    draws: InjectionParameterSet, combo: tuple, sigma: float
+) -> np.ndarray:
+    """Log density of the log-normal `(m1, m2)` target at each draw."""
+    params = {
+        "m1_mean": combo[0],
+        "m2_mean": combo[1],
+        "sig_lognorm_m1": sigma,
+        "sig_lognorm_m2": sigma,
+    }
+    return logprob_mass_lognorm(
+        draws.mass_1_source, draws.mass_2_source, params
+    )
+
+
 def _weights(
     draws: InjectionParameterSet,
     live_fractions: np.ndarray,
     num_foreground: int,
     mass_combos: list[tuple[float, float]],
     sigma: float,
+    log_mass_target: Callable = log_cbc_target,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     Importance weights reweighting injections to each target population.
@@ -153,15 +169,7 @@ def _weights(
     rejected_w2 = np.zeros(len(mass_combos))
     for i, combo in enumerate(mass_combos):
         logging.info(f"Computing likelihoods under {combo} log normal")
-        params = {
-            "m1_mean": combo[0],
-            "m2_mean": combo[1],
-            "sig_lognorm_m1": sigma,
-            "sig_lognorm_m2": sigma,
-        }
-        log_mass = logprob_mass_lognorm(
-            draws.mass_1_source, draws.mass_2_source, params
-        )
+        log_mass = log_mass_target(draws, combo, sigma)
         weight = np.exp(
             log_mass - draws.log_pdf_mass_source + log_redshift_weights
         )
@@ -201,6 +209,7 @@ def compute_sensitive_volume(
     max_far: float = 365,
     num_far_points: int = DEFAULT_NUM_FAR_POINTS,
     sigma: float = 0.1,
+    log_mass_target: Callable = log_cbc_target,
 ) -> SensitiveVolumeResult:
     """Compute sensitive volume vs. false alarm rate.
 
@@ -215,7 +224,12 @@ def compute_sensitive_volume(
     v0 = _injected_volume(draws, live_fractions)
     fars, thresholds = _far_grid(data.background, max_far, num_far_points)
     weights, rejected_w2 = _weights(
-        draws, live_fractions, len(data.foreground), mass_combos, sigma
+        draws,
+        live_fractions,
+        len(data.foreground),
+        mass_combos,
+        sigma,
+        log_mass_target,
     )
 
     stats = data.foreground.detection_statistic
@@ -270,14 +284,15 @@ class SensitiveVolumePlot:
         self,
         result: SensitiveVolumeResult,
         comparisons: Sequence[Comparison] = (),
+        title_fn: Callable | None = None,
     ):
         self.comparisons = list(comparisons)
         self._sources: list[dict] = []
         self.result = result
-        self.grid = self._build(result)
+        self.grid = self._build(result, title_fn)
 
-    def _build(self, result: SensitiveVolumeResult):
-        figures = style.make_grid(result.mass_combos)
+    def _build(self, result: SensitiveVolumeResult, title_fn):
+        figures = style.make_grid(result.mass_combos, title_fn)
         self._sources = []
         color = style.palette[0]
         for i, p in enumerate(figures):

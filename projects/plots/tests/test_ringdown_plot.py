@@ -28,6 +28,9 @@ def campaign(tmp_path):
             "psi": rng.uniform(0, np.pi, n),
             "snr": rng.uniform(4, 40, n),
             "ifo_snrs": rng.uniform(3, 30, (n, 2)),
+            "log_pdf_redshift": np.zeros(n),
+            "log_pdf_mass_source": np.zeros(n),
+            "log_pdf_spin": np.zeros(n),
         }
 
     # One year of background livetime, so the FAR grid has ranks to work
@@ -67,42 +70,6 @@ def campaign(tmp_path):
     return back_path, fore_path, rej_path
 
 
-def test_main_writes_volumes_and_assumptions(campaign, tmp_path):
-    """Call main() and inspect what it wrote: the epsilon and Q
-    assumptions on the figure."""
-    import h5py
-    from plots.ringdown import main
-    from priors.priors import ringdown_prior
-
-    back, fore, rej = campaign
-    out = tmp_path / "out"
-    main(
-        back,
-        fore,
-        rej,
-        ifos=["H1", "L1"],
-        remnant_mass_combos=[40, 80, 120, 150],
-        source_prior=ringdown_prior,
-        output_file=out / "sensitive_volume.h5",
-        plot_file=out / "sensitive_volume.html",
-    )
-
-    with h5py.File(out / "sensitive_volume.h5") as f:
-        groups = [k for k in f if k not in ("fars", "thresholds")]
-        # named as the pipeline names them, where the CLI parses the
-        # targets as floats
-        assert sorted(groups) == ["120.0", "150.0", "40.0", "80.0"]
-        n = f["fars"].shape[0]
-        assert n > 0 and f["thresholds"].shape[0] == n
-        for key in groups:
-            g = f[key]
-            assert g["sv"].shape[0] == n and g["err"].shape[0] == n
-
-    html = (out / "sensitive_volume.html").read_text()
-    assert "epsilon ~ Uniform" in html
-    assert "quality ~ Uniform" in html
-
-
 def test_cli_writes_both_outputs(campaign, tmp_path):
     from plots.cli import main
 
@@ -122,8 +89,6 @@ def test_cli_writes_both_outputs(campaign, tmp_path):
             "[H1,L1]",
             "--remnant_mass_combos",
             "[40,80,120,150]",
-            "--source_prior",
-            "priors.priors.ringdown_prior",
             "--output_file",
             str(out / "sensitive_volume.hdf5"),
             "--plot_file",

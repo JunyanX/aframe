@@ -7,7 +7,6 @@ from bilby.core.prior import (
     Constraint,
     Cosine,
     Gaussian,
-    LogNormal,
     LogUniform,
     PowerLaw,
     PriorDict,
@@ -299,48 +298,6 @@ def gaussian_masses(
         name="ra", minimum=0, maximum=2 * np.pi, boundary="periodic"
     )
 
-    detector_frame_prior = False
-    return prior, detector_frame_prior
-
-
-def log_normal_remnant_mass(
-    m: float,
-    sigma: float = 0.1,
-    cosmology: cosmo.Cosmology = DEFAULT_COSMOLOGY,
-) -> tuple[PriorDict, bool]:
-    """
-    Construct a log normal target population in remnant mass.
-
-    The ringdown counterpart of the CBC log-normal mass target,
-    `plots.core.gwtc3.logprob_mass_lognorm`. Used only to reweight a
-    ringdown injection campaign to a target population; it is never
-    sampled from to generate waveforms.
-
-    Args:
-        m:
-            Median of the log normal distribution for source-frame remnant
-            mass, in solar masses. This is the median, not the arithmetic
-            mean.
-        sigma:
-            Standard deviation of log remnant mass. Dimensionless; not a
-            width in solar masses.
-        cosmology:
-            Accepted for signature symmetry with the other priors here. The
-            target carries no redshift term: redshift enters the weight
-            through the ratio in `plots.core.ringdown_stats`, and the
-            volume bound comes from the source prior.
-
-    Returns:
-        prior:
-            `PriorDict` with the single key `remnant_mass_source`.
-        detector_frame_prior:
-            `False` — the key is a source-frame mass, as in
-            `end_o3_ratesandpops`.
-    """
-    prior = PriorDict()
-    prior["remnant_mass_source"] = LogNormal(
-        name="remnant_mass_source", mu=np.log(m), sigma=sigma
-    )
     detector_frame_prior = False
     return prior, detector_frame_prior
 
