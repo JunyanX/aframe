@@ -112,7 +112,6 @@ targets, with no GWTC-3 comparison.
             population_cfg(wc.population, "remnant_mass_combos")
         ),
         sigma=lambda wc: population_cfg(wc.population, "remnant_mass_sigma"),
-        source_prior=lambda wc: population_cfg(wc.population, "prior"),
         vetos=_fmt_list(VETOS or []),
     shell:
         "sensitive-volume"
@@ -130,8 +129,7 @@ targets, with no GWTC-3 comparison.
             " --mass_combos '{params.mass_combos}'"
             " --gwtc3_file {output.gwtc3_sv}"
         )
-        + " --source_prior {params.source_prior}"
-        " --output_file {output.sv_data}"
+        + " --output_file {output.sv_data}"
         " --plot_file {output.sv_plot}"
         # Omitted entirely when unset. If we pass an empty list,
         # we still do a query.

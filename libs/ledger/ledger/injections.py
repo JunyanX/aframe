@@ -807,21 +807,25 @@ class WaveformPolarizationSet(InjectionMetadata, BilbyParameterSet):
 
 
 @dataclass
-class SnrParameterSet(Ledger):
-    """SNR information for an injection campaign.
-
-    Mixed into any parameter set whose injections have been projected onto a
-    detector network, so that these fields are declared in one place.
+class SampleDrawSet(Ledger):
+    """Quantities recorded for each draw when an injection is sampled.
 
     Attributes:
-        snr: Overall signal-to-noise ratio.
+        snr: Detector network signal-to-noise ratio.
         ifo_snrs: SNR in each individual interferometer.
         ifos: List of interferometer names.
+        log_pdf_redshift: Log density of the drawn redshift.
+        log_pdf_mass_source: Log density of the source-frame masses given the
+            redshift.
+        log_pdf_spin: Log density of the spin magnitudes and tilts.
     """
 
     snr: np.ndarray = parameter()
     ifo_snrs: np.ndarray = parameter()
     ifos: list[str] = metadata(default_factory=list)
+    log_pdf_redshift: np.ndarray = parameter()
+    log_pdf_mass_source: np.ndarray = parameter()
+    log_pdf_spin: np.ndarray = parameter()
 
     @classmethod
     def compare_metadata(cls, key, ours, theirs):
@@ -841,17 +845,17 @@ class SnrParameterSet(Ledger):
 
 @dataclass
 class InjectionParameterSet(
-    SnrParameterSet, ExtrinsicParameterSet, IntrinsicParameterSet
+    ExtrinsicParameterSet, IntrinsicParameterSet, SampleDrawSet
 ):
     """Intrinsic and extrinsic parameters for injection campaign.
 
-    Combines extrinsic and intrinsic parameters with the SNR information
-    from `SnrParameterSet` for injections into detector data.
+    Combines extrinsic and intrinsic parameters, their sampling PDFs, and
+    the SNR information for injections into detector data.
     """
 
 
 @dataclass
-class RingdownInjectionParameterSet(SnrParameterSet, RingdownParameterSet):
+class RingdownInjectionParameterSet(RingdownParameterSet, SampleDrawSet):
     """Ringdown parameters for an injection campaign.
 
     The ringdown counterpart of `InjectionParameterSet`: the parameters

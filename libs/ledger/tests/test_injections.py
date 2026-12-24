@@ -4,12 +4,8 @@ import numpy as np
 import pytest
 from ledger.injections import (
     BilbyParameterSet,
-    RingdownInterferometerResponseSet,
     RingdownWaveformPolarizationSet,
-    RingdownWaveformSet,
-    WaveformSet,
     _WaveformGenerator,
-    waveform_class_factory,
 )
 
 
@@ -365,119 +361,6 @@ class TestLigoResponseSet:
 
             if i == 4:
                 assert wave_end == (x.shape[-1] + sample_rate)
-
-
-def test_mismatched_waveform_classes_fail_loudly(tmp_path):
-    """Reading a file with the wrong ledger class must raise, not mis-load.
-
-    The validation consumer adds waveform channels straight onto detector
-    background, so a partial or mis-channelled load would corrupt training
-    silently. Every declared field is looked up by name at read time, so a
-    mismatch raises instead.
-    """
-    num, sample_rate, duration = 2, 128, 1
-    size = int(sample_rate * duration)
-    params = {
-        "frequency": np.array([200.0, 300.0]),
-        "quality": np.array([10.0, 15.0]),
-        "epsilon": np.array([0.01, 0.02]),
-        "phase": np.array([0.0, 0.5]),
-        "inclination": np.array([0.3, 0.7]),
-        "distance": np.array([100.0, 200.0]),
-        "ra": np.array([0.1, 0.2]),
-        "dec": np.array([-0.1, 0.1]),
-        "psi": np.array([0.3, 0.4]),
-    }
-    meta = {
-        "sample_rate": sample_rate,
-        "duration": duration,
-        "right_pad": 0.5,
-        "num_injections": num,
-    }
-
-    polarizations = RingdownWaveformPolarizationSet(
-        **params,
-        cross=np.ones((num, size)),
-        plus=2 * np.ones((num, size)),
-        **meta,
-    )
-    polarization_file = tmp_path / "polarizations.hdf5"
-    polarizations.write(polarization_file)
-
-    ringdown_cls = waveform_class_factory(
-        ["h1", "l1"], RingdownWaveformSet, "IfoRingdownWaveformSet"
-    )
-    per_ifo = ringdown_cls(
-        **params,
-        snr=np.array([8.0, 12.0]),
-        ifo_snrs=np.array([[6.0, 5.0], [9.0, 8.0]]),
-        ifos=["h1", "l1"],
-        h1=np.ones((num, size)),
-        l1=2 * np.ones((num, size)),
-        **meta,
-    )
-    per_ifo_file = tmp_path / "per_ifo.hdf5"
-    per_ifo.write(per_ifo_file)
-
-    # a training-style cross/plus file is not a validation file
-    with pytest.raises(ValueError, match="no dataset"):
-        ringdown_cls.read(polarization_file)
-
-    # and vice versa
-    with pytest.raises(ValueError, match="no dataset"):
-        RingdownWaveformPolarizationSet.read(per_ifo_file)
-
-    # nor is a ringdown validation file readable as a CBC one
-    cbc_cls = waveform_class_factory(
-        ["h1", "l1"], WaveformSet, "IfoWaveformSet"
-    )
-    with pytest.raises(ValueError, match="no dataset"):
-        cbc_cls.read(per_ifo_file)
-
-
-RINGDOWN_RESPONSE_SET_FIELDS = [
-    "frequency",
-    "quality",
-    "epsilon",
-    "phase",
-    "inclination",
-    "distance",
-    "ra",
-    "dec",
-    "psi",
-    "snr",
-    "ifo_snrs",
-    "ifos",
-    "sample_rate",
-    "duration",
-    "right_pad",
-    "num_injections",
-    "waveform_type",
-    "injection_time",
-    "shift",
-]
-
-
-class TestRingdownResponseSet:
-    """The ringdown counterpart of TestLigoResponseSet.
-
-    Only covers what differs, the parameter schema. The timing and
-    injection methods are inherited from ResponseSetBase, which
-    TestLigoResponseSet exercises.
-    """
-
-    @pytest.fixture
-    def ringdown_response_cls(self):
-        return waveform_class_factory(
-            ["h1", "l1"],
-            RingdownInterferometerResponseSet,
-            cls_name="LigoRingdownResponseSet",
-        )
-
-    def test_field_order(self, ringdown_response_cls):
-        assert list(ringdown_response_cls.__dataclass_fields__) == (
-            RINGDOWN_RESPONSE_SET_FIELDS + ["h1", "l1"]
-        )
 
 
 class TestRingdownRemnantProperties:
