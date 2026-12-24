@@ -2,6 +2,10 @@ import numpy as np
 import pytest
 import torch
 from data.waveforms.ringdown import generate_ringdown
+from ledger.injections import MSUN, C, G
+from ml4gw.constants import MSUN as ML4GW_MSUN
+from ml4gw.constants import C as ML4GW_C
+from ml4gw.constants import G as ML4GW_G
 from ml4gw.waveforms.adhoc import Ringdown
 
 
@@ -109,11 +113,6 @@ def test_generate_ringdown_rejects_invalid_generation_settings(
 
 
 def test_ledger_constants_match_ml4gw():
-    from ledger.injections import MSUN, C, G
-    from ml4gw.constants import MSUN as ML4GW_MSUN
-    from ml4gw.constants import C as ML4GW_C
-    from ml4gw.constants import G as ML4GW_G
-
     assert C == ML4GW_C
     assert G == ML4GW_G
     assert MSUN == ML4GW_MSUN

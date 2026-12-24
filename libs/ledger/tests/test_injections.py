@@ -2,11 +2,15 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
+from astropy.cosmology import z_at_value
+from astropy.units import Mpc
 from ledger.injections import (
     BilbyParameterSet,
+    RingdownParameterSet,
     RingdownWaveformPolarizationSet,
     _WaveformGenerator,
 )
+from utils.cosmology import DEFAULT_COSMOLOGY
 
 
 @pytest.fixture
@@ -366,8 +370,6 @@ class TestLigoResponseSet:
 class TestRingdownRemnantProperties:
     @pytest.fixture
     def params(self):
-        from ledger.injections import RingdownParameterSet
-
         n = 3
         return RingdownParameterSet(
             frequency=np.array([150.0, 300.0, 600.0]),
@@ -390,11 +392,6 @@ class TestRingdownRemnantProperties:
         )
 
     def test_redshift_across_the_prior_range(self):
-        from astropy.cosmology import z_at_value
-        from astropy.units import Mpc
-        from ledger.injections import RingdownParameterSet
-        from utils.cosmology import DEFAULT_COSMOLOGY
-
         # ringdown_prior draws distance from 100 Mpc to 20 Gpc
         distance = np.concatenate(
             [[100.0, 20000.0], np.random.default_rng(0).uniform(100, 2e4, 200)]
