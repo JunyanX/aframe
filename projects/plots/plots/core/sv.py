@@ -29,7 +29,8 @@ class SensitiveVolumeResult:
     """Sensitive volume vs. false alarm rate for each mass combination.
 
     Attributes:
-        mass_combos: the `(m1, m2)` pairs the curves were computed for
+        mass_combos: the target masses the curves were computed for,
+            `(m1, m2)` for CBC or `(remnant_mass,)` for ringdown
         fars: false alarm rates, per year, ascending, shape `(T,)`
         thresholds: detection statistic at each FAR, descending, shape `(T,)`
         sv: sensitive volume in Gpc^3, shape `(n_combos, T)`
@@ -135,7 +136,7 @@ def _weights(
     draws: InjectionParameterSet,
     live_fractions: np.ndarray,
     num_foreground: int,
-    mass_combos: list[tuple[float, float]],
+    mass_combos: list[tuple],
     sigma: float,
     log_mass_target: Callable = log_cbc_target,
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -151,7 +152,7 @@ def _weights(
         num_foreground:
             The number of foreground draws in `draws`
         mass_combos:
-            List of (m1, m2) central source frame masses
+            List of central source frame masses, one tuple per target
         sigma:
             Width of each log-normal distribution, in natural-log mass
 
@@ -215,10 +216,13 @@ def compute_sensitive_volume(
 
     Args:
         data: the background, foreground and rejected ledgers
-        mass_combos: `(m1, m2)` pairs to compute curves for
+        mass_combos: central source-frame masses of each target, `(m1, m2)`
+            for CBC or `(remnant_mass,)` for ringdown
         max_far: largest false alarm rate to compute out to, per year
         num_far_points: number of points in the FAR grid
         sigma: width of the log normal mass distributions
+        log_mass_target: log density of the target masses at each draw, called
+            as `log_mass_target(draws, combo, sigma)`
     """
     draws, live_fractions = _draws(data)
     v0 = _injected_volume(draws, live_fractions)

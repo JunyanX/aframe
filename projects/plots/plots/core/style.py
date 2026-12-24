@@ -41,7 +41,7 @@ def plot_err_bands(p, x, y, err, **kwargs):
     )
 
 
-def make_grid(combos, title_fn=None, y_axis_label=None):
+def make_grid(combos, title_fn=None):
     num_plots = len(combos)
     if num_plots not in [1, 4]:
         raise ValueError(
@@ -53,8 +53,7 @@ def make_grid(combos, title_fn=None, y_axis_label=None):
         def title_fn(combo):
             return r"$$\text{{Log Normal }}m_1={}, m_2={}$$".format(*combo)
 
-    if y_axis_label is None:
-        y_axis_label = r"$$\text{Sensitive Volume [Gpc}" r"^{3}\text{]}$$"
+    y_axis_label = r"$$\text{Sensitive Volume [Gpc}" r"^{3}\text{]}$$"
 
     plots = []
     if num_plots == 1:

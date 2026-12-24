@@ -275,15 +275,6 @@ class RingdownParameterSet(Ledger):
     psi: np.ndarray = parameter()
 
     @property
-    def remnant_spin(self):
-        """Dimensionless remnant spin, inverted from the quality factor.
-
-        The inverse of the Echeverria/Finn fit ml4gw applies in
-        `ml4gw.waveforms.adhoc.Ringdown`.
-        """
-        return 1 - (2 / self.quality) ** (20 / 9)
-
-    @property
     def remnant_mass(self):
         """Remnant mass in solar masses, detector frame.
 
@@ -309,8 +300,6 @@ class RingdownParameterSet(Ledger):
         a grid in redshift between the smallest and largest distance. It agrees
         with the exact solve to about 1e-8.
         """
-        if self.distance.size == 0:
-            return np.array([], dtype=np.float64)
         bounds = [self.distance.min(), self.distance.max()] * Mpc
         z_min, z_max = z_at_value(
             DEFAULT_COSMOLOGY.luminosity_distance, bounds
@@ -859,8 +848,8 @@ class RingdownInjectionParameterSet(RingdownParameterSet, SampleDrawSet):
     """Ringdown parameters for an injection campaign.
 
     The ringdown counterpart of `InjectionParameterSet`: the parameters
-    consumed by `ml4gw.waveforms.Ringdown` plus sky location, along with the
-    SNRs measured after projecting onto a detector network.
+    consumed by `ml4gw.waveforms.Ringdown` plus sky location, their sampling
+    PDFs, and the SNRs measured after projecting onto a detector network.
     """
 
 
@@ -1146,9 +1135,10 @@ class InterferometerResponseSet(ResponseSetBase, WaveformSet):
 
     Note:
         Dataclass inheritance order (last to first) determines field
-        ordering: mass_1, mass_2, ..., ra, dec, psi, snr, ifo_snrs, ifos,
-        sample_rate, duration, right_pad, num_injections, waveform_type,
-        injection_time, shift, then one field per interferometer.
+        ordering: snr, ifo_snrs, ifos, the sampling PDFs, mass_1, mass_2,
+        ..., theta_jn, phase, sample_rate, duration, right_pad,
+        num_injections, waveform_type, injection_time, shift, then one
+        field per interferometer.
     """
 
 

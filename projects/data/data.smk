@@ -57,9 +57,9 @@ DATA_CONTAINER = container("data")
 
 # The waveform family: "cbc" or "ringdown". It decides which generator
 # makes the waveforms, which ledger classes the waveform files are
-# written with, and which sensitive-volume rule plots.smk runs. Each
-# waveform file stores it, so training and inference don't need it
-# passed to them.
+# written with, and how the sensitive volume is computed. Each waveform
+# file stores it, so training and inference don't need it passed to
+# them.
 WAVEFORM_TYPE = config["waveform_type"]
 if WAVEFORM_TYPE not in ("cbc", "ringdown"):
     raise WorkflowError(

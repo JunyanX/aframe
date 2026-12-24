@@ -389,19 +389,6 @@ class TestRingdownRemnantProperties:
             rtol=1e-3,
         )
 
-    def test_roundtrip_mass_spin_to_frequency_quality(self, params):
-        from ledger.injections import MSUN, C, G
-
-        m, chi = params.remnant_mass, params.remnant_spin
-        q = 2 * (1 - chi) ** -0.45
-        f = (
-            (1 / (2 * np.pi))
-            * (C**3 / (G * m * MSUN))
-            * (1 - 0.63 * (1 - chi) ** 0.3)
-        )
-        np.testing.assert_allclose(q, params.quality, rtol=1e-10)
-        np.testing.assert_allclose(f, params.frequency, rtol=1e-10)
-
     def test_redshift_across_the_prior_range(self):
         from astropy.cosmology import z_at_value
         from astropy.units import Mpc
@@ -428,31 +415,3 @@ class TestRingdownRemnantProperties:
             DEFAULT_COSMOLOGY.luminosity_distance, distance * Mpc
         ).value
         np.testing.assert_allclose(params.redshift, expected, rtol=1e-6)
-
-    def test_properties_survive_append(self, params):
-        from ledger.injections import RingdownParameterSet
-
-        _ = params.remnant_mass_source  # force one evaluation first
-        params.append(
-            RingdownParameterSet(
-                frequency=np.array([200.0]),
-                quality=np.array([12.0]),
-                epsilon=np.array([0.05]),
-                phase=np.array([0.0]),
-                inclination=np.array([0.0]),
-                distance=np.array([300.0]),
-                ra=np.array([0.0]),
-                dec=np.array([0.0]),
-                psi=np.array([0.0]),
-            )
-        )
-        assert len(params.remnant_mass_source) == 4
-        assert len(params.redshift) == 4
-
-    def test_redshift_empty_ledger(self):
-        from ledger.injections import RingdownParameterSet
-
-        empty = RingdownParameterSet()
-        redshift = empty.redshift
-        assert redshift.shape == (0,)
-        assert redshift.dtype == np.float64

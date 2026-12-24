@@ -47,13 +47,16 @@ class AnalysisData:
         foreground: Path,
         rejected: Path,
     ) -> "AnalysisData":
-        """Read the ledgers and drop unphysical foreground events.
+        """Read the ledgers, and for CBC drop unphysical foreground events.
+
+        The waveform type stored in the foreground file decides which
+        ledger classes the foreground and rejected files are read with.
 
         Args:
             background: HDF5 file readable by `EventSet.read`. Gets sorted by
                 detection statistic if it isn't already.
-            foreground: HDF5 file readable by `RecoveredInjectionSet.read`
-            rejected: HDF5 file readable by `InjectionParameterSet.read`
+            foreground: HDF5 file of recovered injections
+            rejected: HDF5 file of rejected draws
         """
         logging.info("Reading in inference outputs")
         waveform_type = read_waveform_type(foreground)
